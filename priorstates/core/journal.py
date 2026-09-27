@@ -178,7 +178,7 @@ def _entry_to_file(e: Entry) -> str:
     if e.tldr:
         fm.append(f"tldr: {e.tldr}")
     if e.tags:
-        fm.append(f"tags: [{', '.join(e.tags)}]")
+        fm.append(f"tags: [{', '.join(str(t) for t in e.tags)}]")
     if e.evidence:
         fm.append(f"evidence: [{', '.join(e.evidence)}]")
     if e.supersedes:
@@ -215,7 +215,10 @@ def _parse_entry_file(path: Path) -> Entry | None:
         title=str(meta.get("title", "")), tldr=str(meta.get("tldr", "")) or _extract_tldr(body),
         body_hash=str(meta.get("body_hash", "")),
         doc=str(meta.get("doc")) if meta.get("doc") else None,
-        tags=list(meta.get("tags", []) or []), evidence=list(meta.get("evidence", []) or []),
+        # frontmatter values arrive as whatever the parser made of them: a tag like `2025` or
+        # `10A` can come back as an int; every consumer joins and compares strings
+        tags=[str(t) for t in (meta.get("tags", []) or [])],
+        evidence=[str(v) for v in (meta.get("evidence", []) or [])],
         supersedes=str(meta.get("supersedes")) if meta.get("supersedes") else None,
         superseded_by=str(meta.get("superseded_by")) if meta.get("superseded_by") else None,
         commits=commits, body=body, path=path, extras=extras,
@@ -405,7 +408,7 @@ def search(config, *, topic: str | None = None, outcome: str | None = None,
         if until and e.date > until:
             continue
         rows.append({"id": e.id, "date": e.date, "topic": e.topic, "outcome": e.outcome,
-                     "title": e.title, "tldr": e.tldr, "tags": ", ".join(e.tags),
+                     "title": e.title, "tldr": e.tldr, "tags": ", ".join(str(t) for t in e.tags),
                      "supersedes": e.supersedes or "", "superseded_by": e.superseded_by or "",
                      "doc": e.doc or ""})
     rows.sort(key=lambda r: r["date"], reverse=True)
