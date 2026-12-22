@@ -16,10 +16,14 @@ END = "<!-- END priorstates: pinned -->"
 BLOCK_RE = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.DOTALL)
 
 
-def render_pinned_block(bin_paths: list[Path]) -> tuple[str, int]:
-    """Build the block from one or more ``.psmem`` files (global + project)."""
+def render_pinned_block(bin_paths: list[Path], skip_bin: Path | None = None) -> tuple[str, int]:
+    """Build the block from one or more ``.psmem`` files (global + project),
+    without the names pinned in ``skip_bin`` (they are in another file)."""
     pinned = []
     seen = set()
+    if skip_bin and Path(skip_bin).exists():
+        with MemoryStore(skip_bin) as store:
+            seen = {h.name for h in store.list_pinned(with_body=False)}
     for bp in bin_paths:
         if not bp or not Path(bp).exists():
             continue

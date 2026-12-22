@@ -29,6 +29,12 @@ class Adapter:
     # honored (e.g. VSCode *.instructions.md YAML frontmatter). Never rewritten,
     # so user edits to an existing file are preserved.
     context_preamble: str = ""
+    # The agent always reads its project context file from every parent folder as
+    # well as the home one, so each pinned memory needs to be in only one of them:
+    # global pins in the home file, the project's in the project file. Not for
+    # Codex and Gemini: inside a nested git repo they stop at its root, and the
+    # home file is then the only place they see the project's pins.
+    split_pinned: bool = False
 
 
 def _h(p: str) -> Path:
@@ -93,6 +99,7 @@ ADAPTERS: dict[str, Adapter] = {
         context_files=(_h(".claude/CLAUDE.md"),),
         home_marker=_h(".claude"),
         project_context_name="CLAUDE.md",
+        split_pinned=True,
     ),
     "codex": Adapter(
         name="codex",
@@ -185,6 +192,28 @@ ADAPTERS: dict[str, Adapter] = {
 def detect_installed() -> list[str]:
     """Which agents appear to be present on this machine."""
     return [name for name, a in ADAPTERS.items() if a.home_marker.exists()]
+
+
+def pinned_part(config, target: Path) -> str:
+    """Which pins belong in a context file: "global", "project" or "all"."""
+    def same(p: Path) -> bool:
+        return Path(p).resolve() == Path(target).resolve()
+
+    if not config.project_root:
+        return "all"
+    part = "all"
+    for name in config.agents_enabled:
+        a = ADAPTERS.get(name)
+        if not a:
+            continue
+        home = any(same(t) for t in a.context_files)
+        project = bool(a.project_context_name) and same(config.project_root / a.project_context_name)
+        if not (home or project):
+            continue
+        if not a.split_pinned or (home and project):
+            return "all"  # another agent reads this file too (CLAUDE.md linked to AGENTS.md)
+        part = "global" if home else "project"
+    return part
 
 
 def pinned_targets(config) -> list[Path]:

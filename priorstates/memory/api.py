@@ -69,8 +69,16 @@ def render_pinned(config, targets: list[Path] | None = None) -> tuple[str, int]:
             targets = pinned_targets(config)
         except Exception:
             targets = []
+    from ..agents.adapters import pinned_part
+    global_bin = config.memory_global_bin
+    project_bins = [p for p in bins if p != global_bin]
+    parts = {"all": block}
     for t in targets:
-        pinned_mod.write_block(Path(t), block)
+        part = pinned_part(config, Path(t))
+        if part not in parts:
+            parts[part], _ = (pinned_mod.render_pinned_block([global_bin]) if part == "global"
+                              else pinned_mod.render_pinned_block(project_bins, skip_bin=global_bin))
+        pinned_mod.write_block(Path(t), parts[part])
     return block, n
 
 
